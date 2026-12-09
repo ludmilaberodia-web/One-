@@ -1,5 +1,5 @@
 <title>Nota Oftalmológica</title>
-<meta name="claude:search" content="Ferramenta de consultório para oftalmologista: cola a transcrição de um atendimento, confere termos técnicos que a transcrição automática costuma errar (nomes de colírio, estruturas, exames) e monta o texto pronto para pedir a nota clínica ao Claude. Roda inteira no navegador do celular, sem enviar nada. Parecida com um escriba clínico de bolso ou um verificador de prontuário.">
+<meta name="claude:search" content="Ferramenta de consultório para oftalmologista: cola o ditado do atendimento e, opcionalmente, a transcrição da consulta inteira, confere termos técnicos que a transcrição automática costuma errar (nomes de colírio, estruturas, exames) e monta o texto pronto para pedir a nota clínica ao Claude. Roda inteira no navegador do celular, sem enviar nada. Parecida com um escriba clínico de bolso ou um verificador de prontuário.">
 <meta name="claude:viewport-fit-sides" content="cover">
 
 <style>
@@ -307,7 +307,7 @@ footer {
 
   <header>
     <h1>Nota Oftalmológica</h1>
-    <p class="sub">Confere os termos da transcrição e monta o pedido da nota clínica.</p>
+    <p class="sub">Confere os termos e monta o pedido da nota clínica.</p>
     <div class="privado">
       <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
         <rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V4.5a2.5 2.5 0 0 1 5 0V7"/>
@@ -318,10 +318,28 @@ footer {
 
   <!-- 1 ─────────────────────────────────────────────────────────────────── -->
   <section>
-    <p class="rotulo"><b>1</b> Transcrição</p>
-    <h2>Cole o texto do atendimento</h2>
-    <textarea id="transcricao" placeholder="Cole aqui a transcrição, ou use o microfone do teclado para ditar."></textarea>
-    <p class="contador" id="contador">0 palavras</p>
+    <p class="rotulo"><b>1</b> Ditado</p>
+    <h2>O que você ditou depois da consulta</h2>
+    <p class="nota">
+      Queixa, achados, grau, conduta. É daqui que a nota sai — uma voz, perto
+      do microfone, transcreve bem.
+    </p>
+    <textarea id="ditado" placeholder="Cole o ditado, ou use o microfone do teclado para ditar aqui mesmo."></textarea>
+    <p class="contador" id="contador-ditado">0 palavras</p>
+
+    <details id="det-transcricao">
+      <summary>Transcrição da consulta inteira</summary>
+      <div class="corpo">
+        <p>
+          Opcional, e com outra função: serve de conferência. A nota não sai
+          daqui — mesmo malfeita, ela aponta o que você pode ter esquecido de
+          ditar, porque <b>você</b> reconhece o que foi dito por trás do erro.
+        </p>
+        <textarea id="transcricao" placeholder="Cole a transcrição completa, mesmo que esteja ruim."></textarea>
+        <p class="contador" id="contador-transcricao">0 palavras</p>
+      </div>
+    </details>
+
     <div class="acoes">
       <button type="button" class="principal" id="btn-conferir">Conferir termos</button>
       <button type="button" class="texto" id="btn-limpar">Limpar</button>
@@ -346,8 +364,10 @@ footer {
     <p class="rotulo"><b>4</b> Montar a nota</p>
     <h2>Copie e cole no Claude</h2>
     <p class="nota">
-      O botão monta um texto com a transcrição, os termos a conferir e as regras
-      do escriba. Cole no app do Claude e ele devolve a nota estruturada.
+      O botão monta o pedido com o que você preencheu, os termos a conferir e as
+      regras do escriba. Cole no app do Claude e ele devolve a nota — e, se você
+      colou também a transcrição, uma lista do que pode ter ficado de fora do
+      ditado.
     </p>
     <div class="acoes">
       <button type="button" class="principal" id="btn-copiar">Copiar pedido</button>
@@ -569,13 +589,25 @@ if (typeof module !== 'undefined' && module.exports) {
       secoes: 'Queixa (identificando quem relata: criança ou acompanhante); História da doença atual; Desempenho escolar e visual; Antecedentes (incluindo alergia, rinite, hábito de coçar os olhos, prematuridade); História familiar oftalmológica; Acuidade visual por olho; Refração (indicar se sob cicloplegia); Biomicroscopia e fundoscopia; Avaliação; Conduta; Pendências de validação' }
   ];
 
+  // Quando há ditado e transcrição, elas têm funções diferentes e opostas.
+  // O ditado é registro; a transcrição é lembrete. Uma transcrição ruim não
+  // pode contribuir com nenhum valor para a nota — só levantar pergunta.
+  var FONTES = [
+    'O DITADO é a fonte da nota. Toda informação registrada na nota vem dele.',
+    'A TRANSCRIÇÃO serve só de conferência. Ela foi feita em consulta presencial, com fala sobreposta e ruído, e contém erros grosseiros — frases inteiras podem estar trocadas.',
+    'NUNCA tire da transcrição um valor, uma dose, um grau, um nome de medicamento ou um achado de exame. Mesmo que pareça claro. A médica decodifica o erro dela; o software não.',
+    'Use a transcrição para uma coisa só: ao final, numa seção "Possivelmente dito e não ditado", liste em até 6 itens o que a transcrição sugere ter sido abordado e que não aparece no ditado. Cite o trecho como veio, por mais estranho que esteja, e diga o que ele pode significar.',
+    'Se a transcrição não sugerir nada além do ditado, escreva que nada ficou de fora. Não encha a lista.',
+    'Essa seção é pergunta à médica, não conteúdo da nota. Ela fica depois das pendências, separada.'
+  ];
+
   var REGRAS = [
-    'Não invente nada. Dado que não está na transcrição vira [não informado]. Decisão que não foi verbalizada vira [definir com o médico].',
-    'Toda medida carrega o olho (OD, OE ou AO). Se a transcrição não disser de qual olho é um valor, escreva [não informado] no outro e abra pendência — nunca repita o valor nos dois nem escolha um.',
-    'Eixo de refração é grau, de 0 a 180. Se a transcrição trouxer "mm" num eixo ou num grau, registre como veio, marque como inaudível e abra pendência. Não converta.',
+    'Não invente nada. Dado que não está na fonte vira [não informado]. Decisão que não foi verbalizada vira [definir com o médico].',
+    'Toda medida carrega o olho (OD, OE ou AO). Se a fonte não disser de qual olho é um valor, escreva [não informado] no outro e abra pendência — nunca repita o valor nos dois nem escolha um.',
+    'Eixo de refração é grau, de 0 a 180. Se a fonte trouxer "mm" num eixo ou num grau, registre como veio, marque como inaudível e abra pendência. Não converta.',
     'Colírio no formato: princípio ativo — concentração — olho — frequência — duração.',
     'Fala ambígua vira citação literal entre aspas, não interpretação.',
-    'Cada linha da tabela "Termos a conferir" vira uma pendência. A sugestão é hipótese de software, não fala da médica: mantenha no corpo o que a transcrição trouxe, marcado como [inaudível: "como veio"].',
+    'Cada linha da tabela "Termos a conferir" vira uma pendência. A sugestão é hipótese de software, não fala da médica: mantenha no corpo o que a fonte trouxe, marcado como [inaudível: "como veio"].',
     'Termine sempre com a lista "Pendências de validação".',
     'O documento é rascunho até a médica revisar e assinar.'
   ];
@@ -612,12 +644,19 @@ if (typeof module !== 'undefined' && module.exports) {
 
   // ---- Contador ----------------------------------------------------------
 
-  function contar() {
-    var texto = $('transcricao').value.trim();
-    var n = texto ? texto.split(/\s+/).length : 0;
-    $('contador').textContent = n + (n === 1 ? ' palavra' : ' palavras');
+  function palavras(texto) {
+    texto = texto.trim();
+    return texto ? texto.split(/\s+/).length : 0;
   }
 
+  function contar() {
+    [['ditado', 'contador-ditado'], ['transcricao', 'contador-transcricao']].forEach(function (par) {
+      var n = palavras($(par[0]).value);
+      $(par[1]).textContent = n + (n === 1 ? ' palavra' : ' palavras');
+    });
+  }
+
+  $('ditado').addEventListener('input', contar);
   $('transcricao').addEventListener('input', contar);
 
   // ---- Conferência -------------------------------------------------------
@@ -629,7 +668,8 @@ if (typeof module !== 'undefined' && module.exports) {
   }
 
   function conferir() {
-    var texto = $('transcricao').value;
+    // Confere os dois campos juntos: um termo errado importa venha de onde vier.
+    var texto = [$('ditado').value, $('transcricao').value].join('\n\n');
     if (!texto.trim()) { $('sec-conferencia').hidden = true; return; }
 
     achados = globalThis.Detector.suspeitos(texto);
@@ -655,19 +695,23 @@ if (typeof module !== 'undefined' && module.exports) {
   $('btn-conferir').addEventListener('click', conferir);
 
   $('btn-limpar').addEventListener('click', function () {
+    $('ditado').value = '';
     $('transcricao').value = '';
     achados = [];
     $('sec-conferencia').hidden = true;
     contar();
-    $('transcricao').focus();
+    $('ditado').focus();
   });
 
   // ---- Pedido ------------------------------------------------------------
 
   function montarPedido() {
-    var texto = $('transcricao').value.trim();
+    var ditado = $('ditado').value.trim();
+    var transcricao = $('transcricao').value.trim();
     var modelo = modeloEscolhido();
     var partes = [];
+
+    var temAmbos = ditado && transcricao;
 
     partes.push('Você é um escriba clínico de uma prática oftalmológica. Estruture o atendimento abaixo como ' +
                 modelo.nome.toLowerCase() + '.');
@@ -678,6 +722,12 @@ if (typeof module !== 'undefined' && module.exports) {
     partes.push('REGRAS');
     partes.push(REGRAS.map(function (r) { return '- ' + r; }).join('\n'));
 
+    if (temAmbos) {
+      partes.push('');
+      partes.push('COMO USAR AS DUAS FONTES');
+      partes.push(FONTES.map(function (r) { return '- ' + r; }).join('\n'));
+    }
+
     if (achados.length) {
       partes.push('');
       partes.push('TERMOS A CONFERIR');
@@ -685,9 +735,24 @@ if (typeof module !== 'undefined' && module.exports) {
       partes.push(achados.map(function (p) { return '- "' + p[0] + '" — provável ' + p[1]; }).join('\n'));
     }
 
-    partes.push('');
-    partes.push('TRANSCRIÇÃO');
-    partes.push(texto || '[cole a transcrição]');
+    if (ditado) {
+      partes.push('');
+      partes.push(temAmbos ? 'DITADO DA MÉDICA — fonte da nota' : 'DITADO DA MÉDICA');
+      partes.push(ditado);
+    }
+
+    if (transcricao) {
+      partes.push('');
+      partes.push(temAmbos
+        ? 'TRANSCRIÇÃO DA CONSULTA — apenas para conferência, não é fonte de valores'
+        : 'TRANSCRIÇÃO DA CONSULTA');
+      partes.push(transcricao);
+    }
+
+    if (!ditado && !transcricao) {
+      partes.push('');
+      partes.push('[cole o ditado ou a transcrição]');
+    }
 
     return partes.join('\n');
   }
@@ -713,20 +778,30 @@ if (typeof module !== 'undefined' && module.exports) {
   });
 
   function mostrarParaSelecionar(pedido) {
-    // Alguns navegadores recusam a área de transferência: mostra o texto para
-    // a médica selecionar à mão, em vez de falhar em silêncio.
-    var caixa = $('transcricao');
+    // Alguns navegadores recusam a área de transferência. Mostra o texto numa
+    // caixa à parte, já selecionado — sem tocar no que a médica digitou.
+    var antiga = $('saida-manual');
+    if (antiga) antiga.remove();
+
+    var caixa = document.createElement('textarea');
+    caixa.id = 'saida-manual';
+    caixa.readOnly = true;
     caixa.value = pedido;
+    caixa.style.marginTop = '.7rem';
+    caixa.style.minHeight = '7rem';
+
+    var aviso = $('aviso-envio');
+    aviso.parentNode.insertBefore(caixa, aviso);
+    caixa.focus();
     caixa.select();
-    contar();
-    alertaInline('Não consegui copiar sozinho. O texto está no campo acima, já selecionado.');
+    alertaInline('Não consegui copiar sozinho. O texto está na caixa acima, já selecionado.');
   }
 
   function alertaInline(msg) {
     var p = $('aviso-envio');
     var antes = p.textContent;
     p.textContent = msg;
-    setTimeout(function () { p.textContent = antes; }, 5000);
+    setTimeout(function () { p.textContent = antes; }, 6000);
   }
 
   contar();
