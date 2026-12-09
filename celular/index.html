@@ -1,0 +1,734 @@
+<title>Nota Oftalmológica</title>
+<meta name="claude:search" content="Ferramenta de consultório para oftalmologista: cola a transcrição de um atendimento, confere termos técnicos que a transcrição automática costuma errar (nomes de colírio, estruturas, exames) e monta o texto pronto para pedir a nota clínica ao Claude. Roda inteira no navegador do celular, sem enviar nada. Parecida com um escriba clínico de bolso ou um verificador de prontuário.">
+<meta name="claude:viewport-fit-sides" content="cover">
+
+<style>
+/* Ferramenta de corredor: uma coluna, alvos grandes para o polegar, sem
+   ornamento. Verde cirúrgico do resto do sistema como único acento. */
+:root {
+  --fundo:       #F4F6F5;
+  --cartao:      #FFFFFF;
+  --inset:       #EAEEEC;
+  --tinta:       #161B19;
+  --tinta-media: #56605C;
+  --tinta-fraca: #7B837E;
+  --linha:       #DBE0DD;
+  --linha-forte: #C2C9C5;
+  --acento:      #2C6A5B;
+  --acento-tinta:#FFFFFF;
+  --acento-fundo:#E2EDE9;
+  --alerta:      #9A4530;
+  --alerta-fundo:#F7E9E4;
+  --sombra:      0 1px 2px rgba(22,27,25,.05), 0 8px 24px rgba(22,27,25,.05);
+
+  --ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --fundo:       #0F1312;
+    --cartao:      #161C1A;
+    --inset:       #1C2321;
+    --tinta:       #E6EAE8;
+    --tinta-media: #A1ABA6;
+    --tinta-fraca: #7C8681;
+    --linha:       #262F2C;
+    --linha-forte: #36423E;
+    --acento:      #74BFA8;
+    --acento-tinta:#0C1210;
+    --acento-fundo:#15302A;
+    --alerta:      #E0907A;
+    --alerta-fundo:#311F1A;
+    --sombra:      0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --fundo:       #0F1312;
+  --cartao:      #161C1A;
+  --inset:       #1C2321;
+  --tinta:       #E6EAE8;
+  --tinta-media: #A1ABA6;
+  --tinta-fraca: #7C8681;
+  --linha:       #262F2C;
+  --linha-forte: #36423E;
+  --acento:      #74BFA8;
+  --acento-tinta:#0C1210;
+  --acento-fundo:#15302A;
+  --alerta:      #E0907A;
+  --alerta-fundo:#311F1A;
+  --sombra:      0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--tinta);
+  font-family: var(--ui);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+.folha {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 1.75rem 4rem;
+}
+
+/* ── Cabeçalho ──────────────────────────────────────────────────────────── */
+
+header { margin-bottom: 1.5rem; }
+
+h1 {
+  font-size: 1.5rem;
+  font-weight: 650;
+  letter-spacing: -.02em;
+  margin: 0 0 .3rem;
+}
+
+.sub { color: var(--tinta-media); font-size: .9rem; margin: 0 0 1rem; }
+
+.privado {
+  display: flex;
+  gap: .6rem;
+  align-items: flex-start;
+  background: var(--acento-fundo);
+  color: var(--acento);
+  border-radius: 9px;
+  padding: .75rem .9rem;
+  font-size: .82rem;
+  line-height: 1.45;
+}
+
+.privado svg { flex: 0 0 auto; margin-top: .1rem; }
+
+/* ── Passos ─────────────────────────────────────────────────────────────── */
+
+section {
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  padding: 1.1rem;
+  margin-bottom: 1rem;
+  box-shadow: var(--sombra);
+}
+
+.rotulo {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  font-size: .7rem;
+  font-weight: 650;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--tinta-fraca);
+  margin-bottom: .7rem;
+}
+
+.rotulo b {
+  color: var(--acento);
+  font-variant-numeric: tabular-nums;
+}
+
+h2 { font-size: 1rem; font-weight: 650; margin: 0 0 .5rem; }
+p { margin: 0 0 .75rem; }
+p:last-child { margin-bottom: 0; }
+.nota { font-size: .84rem; color: var(--tinta-media); }
+
+/* ── Controles ──────────────────────────────────────────────────────────── */
+
+textarea {
+  width: 100%;
+  min-height: 9rem;
+  resize: vertical;
+  font: inherit;
+  font-size: .92rem;
+  line-height: 1.5;
+  color: var(--tinta);
+  background: var(--inset);
+  border: 1px solid var(--linha);
+  border-radius: 9px;
+  padding: .75rem;
+}
+
+textarea::placeholder { color: var(--tinta-fraca); }
+
+.acoes { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+
+button {
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 600;
+  padding: .7rem 1.1rem;
+  min-height: 44px;
+  border-radius: 9px;
+  border: 1px solid var(--linha-forte);
+  background: var(--cartao);
+  color: var(--tinta);
+  cursor: pointer;
+  flex: 1 1 auto;
+}
+
+button.principal {
+  background: var(--acento);
+  border-color: var(--acento);
+  color: var(--acento-tinta);
+}
+
+button.texto {
+  border: none;
+  background: none;
+  color: var(--tinta-fraca);
+  flex: 0 0 auto;
+  padding: .7rem .4rem;
+}
+
+button:disabled { opacity: .45; cursor: not-allowed; }
+button:active:not(:disabled) { transform: translateY(1px); }
+
+:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+.contador {
+  font-size: .78rem;
+  color: var(--tinta-fraca);
+  font-variant-numeric: tabular-nums;
+  margin-top: .4rem;
+}
+
+/* ── Escolha de modelo ──────────────────────────────────────────────────── */
+
+.modelos { display: grid; gap: .45rem; }
+
+.modelos label {
+  display: flex;
+  gap: .65rem;
+  align-items: flex-start;
+  border: 1px solid var(--linha);
+  border-radius: 9px;
+  padding: .7rem .85rem;
+  cursor: pointer;
+  font-size: .9rem;
+}
+
+.modelos label:has(input:checked) {
+  border-color: var(--acento);
+  background: var(--acento-fundo);
+}
+
+.modelos input { margin-top: .2rem; flex: 0 0 auto; accent-color: var(--acento); }
+.modelos span { display: block; }
+.modelos small { display: block; color: var(--tinta-media); font-size: .78rem; }
+
+/* ── Resultado da conferência ───────────────────────────────────────────── */
+
+.rolagem { overflow-x: auto; }
+
+table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+
+th {
+  text-align: left;
+  font-size: .68rem;
+  font-weight: 650;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--tinta-fraca);
+  padding: 0 .8rem .45rem 0;
+  border-bottom: 1px solid var(--linha-forte);
+}
+
+td {
+  padding: .6rem .8rem .6rem 0;
+  border-bottom: 1px solid var(--linha);
+  vertical-align: top;
+}
+
+td code {
+  font-family: var(--mono);
+  font-size: .82rem;
+  background: var(--alerta-fundo);
+  color: var(--alerta);
+  border-radius: 4px;
+  padding: .12em .4em;
+}
+
+.limpo {
+  background: var(--acento-fundo);
+  color: var(--acento);
+  border-radius: 9px;
+  padding: .75rem .9rem;
+  font-size: .86rem;
+}
+
+/* ── Referência ─────────────────────────────────────────────────────────── */
+
+details { border-top: 1px solid var(--linha); padding-top: .9rem; margin-top: .9rem; }
+details:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
+
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: .92rem;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.2rem;
+}
+
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; color: var(--tinta-fraca); font-size: 1.2rem; }
+details[open] summary::after { content: "−"; }
+
+details .corpo { padding-top: .6rem; font-size: .88rem; color: var(--tinta-media); }
+details code { font-family: var(--mono); font-size: .84em; background: var(--inset); border-radius: 4px; padding: .1em .35em; }
+details ul { margin: 0; padding-left: 1.1rem; }
+details li { margin-bottom: .4rem; }
+
+footer {
+  margin-top: 1.75rem;
+  font-size: .8rem;
+  color: var(--tinta-fraca);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="folha">
+
+  <header>
+    <h1>Nota Oftalmológica</h1>
+    <p class="sub">Confere os termos da transcrição e monta o pedido da nota clínica.</p>
+    <div class="privado">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V4.5a2.5 2.5 0 0 1 5 0V7"/>
+      </svg>
+      <span><b>O texto não sai deste aparelho.</b> A conferência roda aqui no navegador. Nada é enviado nem guardado — ao fechar a página, some.</span>
+    </div>
+  </header>
+
+  <!-- 1 ─────────────────────────────────────────────────────────────────── -->
+  <section>
+    <p class="rotulo"><b>1</b> Transcrição</p>
+    <h2>Cole o texto do atendimento</h2>
+    <textarea id="transcricao" placeholder="Cole aqui a transcrição, ou use o microfone do teclado para ditar."></textarea>
+    <p class="contador" id="contador">0 palavras</p>
+    <div class="acoes">
+      <button type="button" class="principal" id="btn-conferir">Conferir termos</button>
+      <button type="button" class="texto" id="btn-limpar">Limpar</button>
+    </div>
+  </section>
+
+  <!-- 2 ─────────────────────────────────────────────────────────────────── -->
+  <section id="sec-conferencia" hidden>
+    <p class="rotulo"><b>2</b> Termos a conferir</p>
+    <div id="resultado"></div>
+  </section>
+
+  <!-- 3 ─────────────────────────────────────────────────────────────────── -->
+  <section>
+    <p class="rotulo"><b>3</b> Modelo</p>
+    <h2>Que tipo de atendimento foi?</h2>
+    <div class="modelos" id="modelos"></div>
+  </section>
+
+  <!-- 4 ─────────────────────────────────────────────────────────────────── -->
+  <section>
+    <p class="rotulo"><b>4</b> Montar a nota</p>
+    <h2>Copie e cole no Claude</h2>
+    <p class="nota">
+      O botão monta um texto com a transcrição, os termos a conferir e as regras
+      do escriba. Cole no app do Claude e ele devolve a nota estruturada.
+    </p>
+    <div class="acoes">
+      <button type="button" class="principal" id="btn-copiar">Copiar pedido</button>
+    </div>
+    <p class="nota" id="aviso-envio" style="margin-top:.7rem">
+      Ao colar no Claude, o texto sai do aparelho. Descreva o paciente sem nome
+      nem CPF — iniciais e idade bastam para a nota.
+    </p>
+  </section>
+
+  <!-- Referência ─────────────────────────────────────────────────────────── -->
+  <section>
+    <p class="rotulo">Referência</p>
+
+    <details>
+      <summary>Como escrever grau e colírio</summary>
+      <div class="corpo">
+        <ul>
+          <li>Olhos: <code>OD</code> direito, <code>OE</code> esquerdo, <code>AO</code> ambos. Toda medida carrega o olho.</li>
+          <li>Refração: <code>OD −2,00 −0,75 × 180°</code> — eixo em <b>graus</b>, de 0 a 180, nunca em milímetros.</li>
+          <li>Acuidade: Snellen para longe (<code>20/20</code>), Jaeger para perto (<code>J1</code>). Diga se é com ou sem correção.</li>
+          <li>Pressão: <code>PIO OD 16 mmHg · OE 15 mmHg às 12h</code>.</li>
+          <li>Colírio: princípio ativo — concentração — olho — frequência — duração.</li>
+          <li>Dose: zero à esquerda sempre (<code>0,5 mg</code>), nunca à direita (<code>5 mg</code>, não <code>5,0 mg</code>).</li>
+        </ul>
+      </div>
+    </details>
+
+    <details>
+      <summary>O que esta conferência não pega</summary>
+      <div class="corpo">
+        <p>Ela encontra palavra parecida com termo conhecido — <code>cistâneo</code> por Systane.</p>
+        <p>Transcrição que erra a frase inteira passa limpa. Se o áudio estava ruim, leia a transcrição, não só a tabela.</p>
+        <p>E nenhum aviso aqui substitui a sua revisão: tudo que sair é rascunho até você assinar.</p>
+      </div>
+    </details>
+  </section>
+
+  <footer>Apoio à documentação. Sujeito a erro; exige revisão médica.</footer>
+</div>
+
+<script>
+globalThis.DADOS_VOCABULARIO = {"termos":["acuidade visual","refração","refratometria","autorrefração","biomicroscopia","fundoscopia","oftalmoscopia","tonometria","paquimetria","gonioscopia","ceratometria","topografia","tomografia de córnea","Pentacam","OCT","tomografia de coerência óptica","campimetria","campo visual","retinografia","angiofluoresceinografia","ecobiometria","biometria","microscopia especular","teste de Schirmer","tempo de ruptura do filme lacrimal","BUT","cover test","teste de Ishihara","mapeamento de retina","ultrassonografia ocular","aberrometria","pupilometria","meibografia","Belin Ambrósio","conjuntiva","esclera","córnea","epitélio corneano","estroma","endotélio","limbo","câmara anterior","ângulo iridocorneano","íris","pupila","cristalino","cápsula posterior","zônula","corpo ciliar","vítreo","retina","mácula","fóvea","papila","disco óptico","escavação","nervo óptico","coroide","pálpebra","menisco lacrimal","glândulas de Meibomius","ponto lacrimal","saco lacrimal","músculo reto medial","músculo reto lateral","filme lacrimal","presbiopia","miopia","hipermetropia","astigmatismo","anisometropia","ambliopia","estrabismo","esotropia","exotropia","catarata","catarata nuclear","catarata cortical","catarata subcapsular","glaucoma","glaucoma primário de ângulo aberto","glaucoma de ângulo fechado","hipertensão ocular","ceratocone","degeneração marginal pelúcida","olho seco","disfunção de glândulas de Meibomius","blefarite","pterígio","pinguécula","conjuntivite","ceratite","úlcera de córnea","uveíte","irite","episclerite","esclerite","calázio","hordéolo","degeneração macular relacionada à idade","DMRI","retinopatia diabética","edema macular","oclusão de veia central","descolamento de retina","rasgadura retiniana","membrana epirretiniana","buraco macular","neurite óptica","retinose pigmentar","ptose palpebral","entrópio","ectrópio","dacriocistite","opacificação de cápsula posterior","distrofia de Fuchs","olho vermelho","facectomia","facoemulsificação","extração extracapsular","lente intraocular","LIO","LIO multifocal","LIO tórica","LIO monofocal","lente fácica","PRK","LASIK","SMILE","crosslinking","anel intraestromal","ceratoplastia","transplante de córnea","DSAEK","DMEK","trabeculectomia","implante de drenagem","iridotomia","SLT","trabeculoplastia","vitrectomia","retinopexia","capsulotomia","YAG laser","fotocoagulação","panfotocoagulação","injeção intravítrea","antiangiogênico","blefaroplastia","dacriocistorrinostomia","Systane","Hyabak","Lacrifilm","Optive","Refresh","Fresh Tears","Lacrima","Hylo Comod","Artelac","Genteal","Ecofilm","Trehalose","ciclosporina","Restasis","Ikervis","soro autólogo","lágrima artificial","cloridrato de dorzolamida","timolol","maleato de timolol","brimonidina","latanoprosta","bimatoprosta","travoprosta","tafluprosta","brinzolamida","acetazolamida","Cosopt","Combigan","Azorga","DuoTrav","Xalatan","Lumigan","Travatan","Alphagan","Trusopt","moxifloxacino","Vigamox","tobramicina","ciprofloxacino","ofloxacino","gatifloxacino","azitromicina","prednisolona","Pred Fort","dexametasona","fluormetolona","loteprednol","Maxitrol","Tobradex","ketorolaco","nepafenaco","bromfenaco","Acular","Nevanac","olopatadina","Patanol","cetotifeno","epinastina","azelastina","Lastacaft","aciclovir","ganciclovir","natamicina","anfotericina","atropina","tropicamida","fenilefrina","ciclopentolato","proparacaína","colírio anestésico","bevacizumabe","ranibizumabe","aflibercepte","Avastin","Lucentis","Eylia","olho direito","olho esquerdo","ambos os olhos","acuidade visual sem correção","acuidade visual com correção","visão para perto","visão para longe","dioptrias","grau esférico","grau cilíndrico","eixo","adição","equivalente esférico","pressão intraocular","milímetros de mercúrio","relação escavação disco","sem correção","com correção","fundo de olho","meios transparentes","reflexo pupilar","fotomotor","consensual","oftalmologia","oftalmologista","cicloplegia","cicloplégica","midríase","midriático","optotipo","Snellen","Jaeger","dioptria","esfera","cilindro","subjetiva","estática","dinâmica"],"confusoes":{"cistaneo":"Systane","sistaneo":"Systane","cistane":"Systane","iabac":"Hyabak","hiabac":"Hyabak","iabaque":"Hyabak","capila":"papila","capilar fisiologica":"papila fisiológica","facica":"fácica","lacrifim":"Lacrifilm","pentacan":"Pentacam","pentaca":"Pentacam","ressacamento":"ressecamento","lubrifigante":"lubrificante","lubrificande":"lubrificante","remit alergico":"rinite alérgica","remite alergica":"rinite alérgica","refrativa agora":"refrativa","optive":"Optive","cross linking":"crosslinking","lasic":"LASIK","perecer":"PRK","pe erre ka":"PRK"},"ignorar":["agora","ainda","ali","ambos","antes","apenas","aquela","aquele","aqui","cada","certo","coisa","conferir","confira","consulta","depois","dia","dias","direito","doutor","doutora","então","escola","esquerdo","essa","esse","está","estão","exame","exames","fazendo","fazer","filha","filho","frente","gente","isso","jeito","lado","letra","letras","melhor","menina","menino","mesmo","muito","mãe","nada","nega","olho","olhos","outra","outro","paciente","pai","pior","pode","porque","pouco","primeira","provavel","provável","quando","quarta","queixa","refaca","refaça","refere","relata","retorno","segunda","senhor","senhora","seria","sobre","também","tem","terceira","todas","todos","tudo","usa","usando","usar","vai","vamos","vezes","última"]};
+</script>
+
+<script>
+// Detector de termos de oftalmologia mal transcritos — versão do navegador.
+//
+// Precisa dar EXATAMENTE o mesmo resultado que app/vocabulario.py. Dois
+// detectores que discordam são piores que um só: o celular diria uma coisa e
+// o computador outra sobre o mesmo texto.
+//
+// Por isso a semelhança entre palavras usa o mesmo algoritmo do difflib do
+// Python (SequenceMatcher.ratio), reimplementado aqui, e não uma distância de
+// edição qualquer — que daria números parecidos mas não iguais.
+//
+// O vocabulário é injetado em DADOS por tools/gerar_pagina_celular.py, lendo
+// o mesmo app/vocabulario.py. Uma fonte só.
+
+(function (raiz) {
+  'use strict';
+
+  // ---- SequenceMatcher.ratio, como no difflib -----------------------------
+
+  function maiorTrecho(a, b, b2j, alo, ahi, blo, bhi) {
+    let melhorI = alo, melhorJ = blo, melhorTam = 0;
+    let j2len = new Map();
+
+    for (let i = alo; i < ahi; i++) {
+      const novo = new Map();
+      const posicoes = b2j.get(a[i]) || [];
+      for (const j of posicoes) {
+        if (j < blo) continue;
+        if (j >= bhi) break;
+        const k = (j2len.get(j - 1) || 0) + 1;
+        novo.set(j, k);
+        if (k > melhorTam) {
+          melhorI = i - k + 1;
+          melhorJ = j - k + 1;
+          melhorTam = k;
+        }
+      }
+      j2len = novo;
+    }
+    return [melhorI, melhorJ, melhorTam];
+  }
+
+  function tamanhoCasado(a, b) {
+    const b2j = new Map();
+    for (let i = 0; i < b.length; i++) {
+      if (!b2j.has(b[i])) b2j.set(b[i], []);
+      b2j.get(b[i]).push(i);
+    }
+
+    let total = 0;
+    const fila = [[0, a.length, 0, b.length]];
+    while (fila.length) {
+      const [alo, ahi, blo, bhi] = fila.pop();
+      const [i, j, k] = maiorTrecho(a, b, b2j, alo, ahi, blo, bhi);
+      if (k) {
+        total += k;
+        if (alo < i && blo < j) fila.push([alo, i, blo, j]);
+        if (i + k < ahi && j + k < bhi) fila.push([i + k, ahi, j + k, bhi]);
+      }
+    }
+    return total;
+  }
+
+  // Ordem dos argumentos importa: o difflib compara (termo, palavra digitada).
+  function semelhanca(termo, palavra) {
+    const total = termo.length + palavra.length;
+    if (total === 0) return 1;
+    return (2 * tamanhoCasado(termo, palavra)) / total;
+  }
+
+  // ---- Normalização -------------------------------------------------------
+
+  function semAcento(texto) {
+    return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  }
+
+  const MARCADOR = '## Termos a conferir';
+
+  function semTabela(texto) {
+    const pos = texto.indexOf(MARCADOR);
+    if (pos === -1) return texto;
+    const corte = texto.lastIndexOf('\n---', pos);
+    return texto.slice(0, corte !== -1 ? corte : pos);
+  }
+
+  // ---- Detecção -----------------------------------------------------------
+
+  const PALAVRA = /[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'-]{3,}/g;
+
+  function suspeitos(texto, corte) {
+    corte = corte || 0.78;
+    texto = semTabela(texto);
+
+    const dados = raiz.DADOS_VOCABULARIO;
+    const simples = new Map();
+    for (const termo of dados.termos) {
+      if (termo.indexOf(' ') === -1) simples.set(semAcento(termo), termo);
+    }
+    const ignorar = new Set(dados.ignorar);
+
+    const achados = [];
+    const vistos = new Set();
+    const normalizado = semAcento(texto);
+
+    // Confusões já observadas, da mais longa para a mais curta: "cistaneo"
+    // precisa ganhar de "cistane", senão as duas disparam no mesmo trecho.
+    const expressoes = Object.keys(dados.confusoes).sort((a, b) => b.length - a.length);
+    for (const expressao of expressoes) {
+      if (normalizado.indexOf(expressao) === -1) continue;
+      let coberta = false;
+      for (const ja of vistos) {
+        if (ja.indexOf(expressao) !== -1) { coberta = true; break; }
+      }
+      if (coberta) continue;
+      achados.push([expressao, dados.confusoes[expressao]]);
+      vistos.add(expressao);
+    }
+
+    const encontradas = texto.match(PALAVRA) || [];
+    for (const bruta of encontradas) {
+      const chave = semAcento(bruta);
+      if (simples.has(chave) || ignorar.has(chave) || vistos.has(chave)) continue;
+
+      let coberta = false;
+      for (const ja of vistos) {
+        if (ja.split(' ').indexOf(chave) !== -1) { coberta = true; break; }
+      }
+      if (coberta) continue;
+
+      let melhor = null, melhorValor = corte;
+      for (const [normal, original] of simples) {
+        const valor = semelhanca(normal, chave);
+        if (valor >= melhorValor) { melhorValor = valor; melhor = original; }
+      }
+      if (melhor) {
+        achados.push([bruta, melhor]);
+        vistos.add(chave);
+      }
+    }
+
+    return achados;
+  }
+
+  raiz.Detector = { suspeitos, semelhanca, semAcento, semTabela };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = globalThis.Detector;
+}
+
+</script>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  var MODELOS = [
+    { id: 'primeira', nome: 'Primeira consulta',
+      desc: 'Anamnese completa com exame por olho',
+      secoes: 'Queixa principal; História da doença atual; Antecedentes oftalmológicos; Antecedentes gerais; História familiar oftalmológica; Acuidade visual (tabela OD/OE, sem e com correção, perto); Refração (tabela OD/OE: esférico, cilíndrico, eixo, adição); Biomicroscopia (tabela OD/OE); Pressão intraocular; Fundoscopia (tabela OD/OE); Exames complementares; Hipóteses diagnósticas; Conduta; Pendências de validação' },
+    { id: 'retorno', nome: 'Retorno',
+      desc: 'SOAP com acuidade e pressão',
+      secoes: 'S — Subjetivo; O — Objetivo (acuidade, PIO com horário, biomicroscopia e fundoscopia dirigidas, exames desde a última consulta); A — Avaliação; P — Plano; Pendências de validação' },
+    { id: 'preop', nome: 'Pré-operatório',
+      desc: 'Catarata ou refrativa',
+      secoes: 'Identificação e olho a operar; Motivação do paciente; Refração e acuidade; Exames pré-operatórios (ceratometria, biometria, paquimetria, topografia/Pentacam, contagem endotelial, OCT); Achados relevantes ao planejamento; Lente ou técnica planejada; Expectativa alinhada com o paciente; Riscos explicados; Pendências de validação' },
+    { id: 'tele', nome: 'Teleconsulta',
+      desc: 'Sem exame presencial',
+      secoes: 'Subjetivo; Objetivo (marcar o exame como não realizado; registrar apenas exames trazidos pelo paciente); Avaliação; Plano; Pendências de validação' },
+    { id: 'pediatrica', nome: 'Pediátrica',
+      desc: 'Criança, com acompanhante',
+      secoes: 'Queixa (identificando quem relata: criança ou acompanhante); História da doença atual; Desempenho escolar e visual; Antecedentes (incluindo alergia, rinite, hábito de coçar os olhos, prematuridade); História familiar oftalmológica; Acuidade visual por olho; Refração (indicar se sob cicloplegia); Biomicroscopia e fundoscopia; Avaliação; Conduta; Pendências de validação' }
+  ];
+
+  var REGRAS = [
+    'Não invente nada. Dado que não está na transcrição vira [não informado]. Decisão que não foi verbalizada vira [definir com o médico].',
+    'Toda medida carrega o olho (OD, OE ou AO). Se a transcrição não disser de qual olho é um valor, escreva [não informado] no outro e abra pendência — nunca repita o valor nos dois nem escolha um.',
+    'Eixo de refração é grau, de 0 a 180. Se a transcrição trouxer "mm" num eixo ou num grau, registre como veio, marque como inaudível e abra pendência. Não converta.',
+    'Colírio no formato: princípio ativo — concentração — olho — frequência — duração.',
+    'Fala ambígua vira citação literal entre aspas, não interpretação.',
+    'Cada linha da tabela "Termos a conferir" vira uma pendência. A sugestão é hipótese de software, não fala da médica: mantenha no corpo o que a transcrição trouxe, marcado como [inaudível: "como veio"].',
+    'Termine sempre com a lista "Pendências de validação".',
+    'O documento é rascunho até a médica revisar e assinar.'
+  ];
+
+  // ---- Estado ------------------------------------------------------------
+
+  var achados = [];
+
+  function modeloEscolhido() {
+    var marcado = document.querySelector('input[name="modelo"]:checked');
+    return MODELOS.filter(function (m) { return m.id === (marcado && marcado.value); })[0] || MODELOS[1];
+  }
+
+  function lembrar(id) {
+    try { localStorage.setItem('modelo', id); } catch (e) { /* sem armazenamento */ }
+  }
+
+  function lembrado() {
+    try { return localStorage.getItem('modelo'); } catch (e) { return null; }
+  }
+
+  // ---- Montagem dos modelos ----------------------------------------------
+
+  var preferido = lembrado() || 'retorno';
+  $('modelos').innerHTML = MODELOS.map(function (m) {
+    var marca = m.id === preferido ? ' checked' : '';
+    return '<label><input type="radio" name="modelo" value="' + m.id + '"' + marca + '>' +
+           '<span>' + m.nome + '<small>' + m.desc + '</small></span></label>';
+  }).join('');
+
+  $('modelos').addEventListener('change', function (e) {
+    if (e.target.name === 'modelo') lembrar(e.target.value);
+  });
+
+  // ---- Contador ----------------------------------------------------------
+
+  function contar() {
+    var texto = $('transcricao').value.trim();
+    var n = texto ? texto.split(/\s+/).length : 0;
+    $('contador').textContent = n + (n === 1 ? ' palavra' : ' palavras');
+  }
+
+  $('transcricao').addEventListener('input', contar);
+
+  // ---- Conferência -------------------------------------------------------
+
+  function escapar(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  function conferir() {
+    var texto = $('transcricao').value;
+    if (!texto.trim()) { $('sec-conferencia').hidden = true; return; }
+
+    achados = globalThis.Detector.suspeitos(texto);
+    var alvo = $('resultado');
+
+    if (!achados.length) {
+      alvo.innerHTML = '<div class="limpo">Nenhum termo suspeito. Isso não garante que esteja correto — ' +
+        'só que nada se pareceu com o vocabulário conhecido.</div>';
+    } else {
+      alvo.innerHTML =
+        '<p class="nota">Nada foi corrigido. Cada linha vira pendência na nota.</p>' +
+        '<div class="rolagem"><table><thead><tr><th>Como veio</th><th>Pode ser</th></tr></thead><tbody>' +
+        achados.map(function (par) {
+          return '<tr><td><code>' + escapar(par[0]) + '</code></td><td>' + escapar(par[1]) + '</td></tr>';
+        }).join('') +
+        '</tbody></table></div>';
+    }
+
+    $('sec-conferencia').hidden = false;
+    $('sec-conferencia').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  $('btn-conferir').addEventListener('click', conferir);
+
+  $('btn-limpar').addEventListener('click', function () {
+    $('transcricao').value = '';
+    achados = [];
+    $('sec-conferencia').hidden = true;
+    contar();
+    $('transcricao').focus();
+  });
+
+  // ---- Pedido ------------------------------------------------------------
+
+  function montarPedido() {
+    var texto = $('transcricao').value.trim();
+    var modelo = modeloEscolhido();
+    var partes = [];
+
+    partes.push('Você é um escriba clínico de uma prática oftalmológica. Estruture o atendimento abaixo como ' +
+                modelo.nome.toLowerCase() + '.');
+    partes.push('');
+    partes.push('SEÇÕES DA NOTA');
+    partes.push(modelo.secoes.split('; ').map(function (s) { return '- ' + s; }).join('\n'));
+    partes.push('');
+    partes.push('REGRAS');
+    partes.push(REGRAS.map(function (r) { return '- ' + r; }).join('\n'));
+
+    if (achados.length) {
+      partes.push('');
+      partes.push('TERMOS A CONFERIR');
+      partes.push('Detectados automaticamente, não corrigidos. Cada um vira pendência.');
+      partes.push(achados.map(function (p) { return '- "' + p[0] + '" — provável ' + p[1]; }).join('\n'));
+    }
+
+    partes.push('');
+    partes.push('TRANSCRIÇÃO');
+    partes.push(texto || '[cole a transcrição]');
+
+    return partes.join('\n');
+  }
+
+  $('btn-copiar').addEventListener('click', function () {
+    var botao = this;
+    var pedido = montarPedido();
+
+    function avisar(msg) {
+      var antes = botao.textContent;
+      botao.textContent = msg;
+      setTimeout(function () { botao.textContent = antes; }, 1800);
+    }
+
+    try {
+      navigator.clipboard.writeText(pedido).then(
+        function () { avisar('Copiado'); },
+        function () { mostrarParaSelecionar(pedido); }
+      );
+    } catch (e) {
+      mostrarParaSelecionar(pedido);
+    }
+  });
+
+  function mostrarParaSelecionar(pedido) {
+    // Alguns navegadores recusam a área de transferência: mostra o texto para
+    // a médica selecionar à mão, em vez de falhar em silêncio.
+    var caixa = $('transcricao');
+    caixa.value = pedido;
+    caixa.select();
+    contar();
+    alertaInline('Não consegui copiar sozinho. O texto está no campo acima, já selecionado.');
+  }
+
+  function alertaInline(msg) {
+    var p = $('aviso-envio');
+    var antes = p.textContent;
+    p.textContent = msg;
+    setTimeout(function () { p.textContent = antes; }, 5000);
+  }
+
+  contar();
+})();
+</script>
