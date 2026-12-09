@@ -119,7 +119,9 @@ acuidade visual com correção, visão para perto, visão para longe,
 dioptrias, grau esférico, grau cilíndrico, eixo, adição, equivalente
 esférico, pressão intraocular, milímetros de mercúrio, relação escavação
 disco, sem correção, com correção, fundo de olho, meios transparentes,
-reflexo pupilar, fotomotor, consensual
+reflexo pupilar, fotomotor, consensual, oftalmologia, oftalmologista,
+cicloplegia, cicloplégica, midríase, midriático, optotipo, Snellen,
+Jaeger, dioptria, esfera, cilindro, subjetiva, estática, dinâmica
 """
 
 
@@ -175,7 +177,30 @@ IGNORAR = {
     "muito", "pouco", "melhor", "pior", "mesmo", "ainda", "agora", "então",
     "também", "apenas", "cada", "todos", "todas", "outro", "outra", "pode",
     "fazer", "fazendo", "vamos", "vai", "tem", "está", "estão", "seria",
+    # Palavras de conversa de consultório. Sem elas, "gente" vira Genteal e
+    # "lente" vira Lentis — ruído que faz o médico parar de ler a tabela.
+    "gente", "senhor", "senhora", "doutora", "doutor", "filho", "filha",
+    "mãe", "pai", "menino", "menina", "escola", "aqui", "ali", "agora",
+    "primeira", "segunda", "terceira", "quarta", "última", "letra", "letras",
+    "lado", "frente", "certo", "tudo", "nada", "isso", "esse", "essa",
+    "aquela", "aquele", "coisa", "jeito", "vezes", "dia", "dias",
+    "refaça", "refaca", "confira", "conferir", "provavel", "provável",
 }
+
+# Marcador da tabela que este modulo anexa. O detector corta o texto aqui
+# antes de analisar: sem isso ele acusa as proprias palavras do cabecalho
+# ("oftalmologia" vira oftalmoscopia) e uma segunda passada duplica a tabela.
+MARCADOR = "## Termos a conferir"
+
+
+def sem_tabela(texto: str) -> str:
+    """O texto sem uma tabela de conferência que já tenha sido anexada."""
+    pos = texto.find(MARCADOR)
+    if pos == -1:
+        return texto
+    # Volta antes da linha de regra horizontal que precede o marcador.
+    corte = texto.rfind("\n---", 0, pos)
+    return texto[: corte if corte != -1 else pos]
 
 PALAVRA = re.compile(r"[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'-]{3,}")
 
@@ -215,6 +240,7 @@ def suspeitos(texto: str, corte: float = 0.78) -> list[tuple[str, str]]:
     Devolve pares (como veio, termo provável), sem repetição e na ordem em
     que aparecem. Nada é trocado no texto — isso é decisão do médico.
     """
+    texto = sem_tabela(texto)
     catalogo_termos = catalogo()
     # Só termos de uma palavra entram na comparação difusa; os compostos
     # ("câmara anterior") não casam contra palavra solta.
@@ -323,8 +349,8 @@ def main(argv: list[str]) -> int:
         return 0
 
     if args.anexar and args.arquivo != "-":
-        with Path(args.arquivo).open("a", encoding="utf-8") as fh:
-            fh.write(tabela)
+        # Substitui a tabela anterior em vez de empilhar uma segunda.
+        Path(args.arquivo).write_text(sem_tabela(texto) + tabela, encoding="utf-8")
         print(f"Tabela anexada em {args.arquivo}")
         print(f"{len(suspeitos(texto))} termo(s) a conferir.")
     else:
