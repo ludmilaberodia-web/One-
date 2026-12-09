@@ -274,3 +274,66 @@ def relatorio(texto: str) -> str:
     linhas += [f"| `{veio}` | {provavel} |" for veio, provavel in achados]
     linhas.append("")
     return "\n".join(linhas)
+
+
+# ---------------------------------------------------------------------------
+# Linha de comando: serve a transcricao vinda de qualquer lugar.
+#
+# O gravador ja chama relatorio() sozinho, mas uma transcricao feita fora dele
+# -- num app de celular, por exemplo -- chega sem a tabela de termos. Este
+# comando aplica o detector a qualquer texto.
+# ---------------------------------------------------------------------------
+
+
+def main(argv: list[str]) -> int:
+    import argparse
+    import sys
+
+    for fluxo in (sys.stdout, sys.stderr):
+        try:
+            fluxo.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+    ap = argparse.ArgumentParser(
+        description="Procura termos de oftalmologia mal transcritos num texto."
+    )
+    ap.add_argument("arquivo", help="transcrição a conferir, ou '-' para stdin")
+    ap.add_argument(
+        "--anexar",
+        action="store_true",
+        help="escreve a tabela no fim do próprio arquivo",
+    )
+    args = ap.parse_args(argv)
+
+    if args.arquivo == "-":
+        texto = sys.stdin.read()
+    else:
+        caminho = Path(args.arquivo)
+        if not caminho.is_file():
+            print(f"Arquivo não encontrado: {caminho}", file=sys.stderr)
+            return 2
+        texto = caminho.read_text(encoding="utf-8")
+
+    tabela = relatorio(texto)
+
+    if not tabela:
+        print("Nenhum termo suspeito. Isso não garante que esteja correto —")
+        print("só que nada se pareceu com o vocabulário conhecido.")
+        return 0
+
+    if args.anexar and args.arquivo != "-":
+        with Path(args.arquivo).open("a", encoding="utf-8") as fh:
+            fh.write(tabela)
+        print(f"Tabela anexada em {args.arquivo}")
+        print(f"{len(suspeitos(texto))} termo(s) a conferir.")
+    else:
+        print(tabela)
+
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+
+    sys.exit(main(sys.argv[1:]))
