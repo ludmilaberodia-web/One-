@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Caixa Clara — Finanças Pessoais</title>
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--ink:#1d2a26;--mut:#6b7a75;--pri:#127a5c;--inc:#1f9d55;--exp:#d64545;--bd:#e2e8e5}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--pri);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{font-size:20px;margin:0;flex:1}nav button{background:none;border:0;color:#cfe9df;font-size:15px;padding:6px 10px;cursor:pointer;border-radius:6px}
+nav button.on{background:rgba(255,255,255,.18);color:#fff}
+.month{display:flex;align-items:center;gap:8px}.month button{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:6px;padding:4px 10px;cursor:pointer}
+main{max-width:1050px;margin:20px auto;padding:0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px}
+.card h3{margin:0 0 8px;font-size:13px;color:var(--mut);font-weight:600;text-transform:uppercase}
+.big{font-size:26px;font-weight:700}.inc{color:var(--inc)}.exp{color:var(--exp)}
+table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1px solid var(--bd);text-align:left;font-size:14px}th{color:var(--mut);font-weight:600}
+td.r,th.r{text-align:right}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.btn{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;font-size:14px}.btn.red{background:var(--exp)}.btn.gh{background:#e8efec;color:var(--ink)}
+.x{background:none;border:0;cursor:pointer;color:var(--mut);font-size:15px}
+form.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+label{font-size:12px;color:var(--mut);display:block}input,select{width:100%;padding:8px;border:1px solid var(--bd);border-radius:7px;font-size:14px}
+.bar{height:9px;background:#e8efec;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}
+.pend{opacity:.55}.tag{font-size:11px;background:#e8efec;border-radius:4px;padding:2px 6px;margin-left:6px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header>
+<h1>💠 Caixa Clara</h1>
+<nav id="nav"></nav>
+<div class="month"><button onclick="mv(-1)">‹</button><b id="mlab"></b><button onclick="mv(1)">›</button></div>
+</header>
+<main id="app"></main>
+<script>
+const K='caixaclara.v1';
+const def={accounts:[{id:1,name:'Conta corrente',init:0},{id:2,name:'Carteira',init:0}],
+cards:[{id:1,name:'Cartão principal',limit:5000,close:5,due:12}],
+cats:[{id:1,n:'Salário',t:'in',c:'#1f9d55'},{id:2,n:'Outras receitas',t:'in',c:'#3aa39b'},{id:3,n:'Moradia',t:'out',c:'#6c5ce7'},{id:4,n:'Alimentação',t:'out',c:'#e17055'},{id:5,n:'Transporte',t:'out',c:'#0984e3'},{id:6,n:'Saúde',t:'out',c:'#d63031'},{id:7,n:'Educação',t:'out',c:'#fdcb6e'},{id:8,n:'Lazer',t:'out',c:'#00b894'},{id:9,n:'Outros',t:'out',c:'#636e72'}],
+tx:[],budgets:{},seq:100};
+let D=JSON.parse(localStorage.getItem(K)||'null')||def, view='dash', cur=new Date(); cur.setDate(1);
+const save=()=>localStorage.setItem(K,JSON.stringify(D));
+const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const ym=d=>d.slice(0,7), curYM=()=>cur.toISOString().slice(0,7);
+const cat=id=>D.cats.find(c=>c.id==id)||{n:'—',c:'#999'};
+const mv=n=>{cur.setMonth(cur.getMonth()+n);render()};
+const V={dash:'Visão geral',tx:'Lançamentos',cards:'Cartões',budget:'Metas',rep:'Relatórios',cfg:'Configurações'};
+function monthTx(){return D.tx.filter(t=>ym(t.date)===curYM())}
+function accBal(a){return a.init+D.tx.filter(t=>t.acc==a.id&&t.paid&&!t.card&&t.date<=curYM()+'-31').reduce((s,t)=>s+(t.type=='in'?t.v:-t.v),0)}
+function addMonths(d,n){const x=new Date(d+'T12:00');x.setMonth(x.getMonth()+n);return x.toISOString().slice(0,10)}
+function invoiceDate(date,card){const d=new Date(date+'T12:00');if(d.getDate()>card.close)d.setMonth(d.getMonth()+1);d.setDate(card.due);return d.toISOString().slice(0,10)}
+function addTx(f){
+ const v=parseFloat(f.v.value.replace(',','.'));if(!v)return alert('Valor inválido');
+ const n=Math.max(1,+f.rep.value||1),cardId=f.src.value.startsWith('c')?+f.src.value.slice(1):null,accId=cardId?null:+f.src.value.slice(1);
+ const g=++D.seq;
+ for(let i=0;i<n;i++){
+  let date=addMonths(f.date.value,i);
+  if(cardId)date=invoiceDate(date,D.cards.find(c=>c.id==cardId));
+  D.tx.push({id:++D.seq,g,desc:f.desc.value+(n>1&&f.mode.value=='parc'?` (${i+1}/${n})`:''),v:f.mode.value=='parc'?+(v/n).toFixed(2):v,
+   type:f.type.value,cat:+f.cat.value,acc:accId,card:cardId,date,paid:cardId?false:(i==0&&f.paid.checked)});
+ }
+ save();render();
+}
+const del=id=>{if(confirm('Excluir lançamento?')){D.tx=D.tx.filter(t=>t.id!=id);save();render()}};
+const tog=id=>{const t=D.tx.find(t=>t.id==id);t.paid=!t.paid;save();render()};
+function payInvoice(cid){const c=D.cards.find(x=>x.id==cid),list=monthTx().filter(t=>t.card==cid&&!t.paid);if(!list.length)return;
+ const tot=list.reduce((s,t)=>s+t.v,0);if(!confirm(`Pagar fatura de ${brl(tot)} com ${D.accounts[0].name}?`))return;
+ list.forEach(t=>t.paid=true);D.tx.push({id:++D.seq,desc:'Pagamento fatura '+c.name,v:tot,type:'out',cat:9,acc:D.accounts[0].id,card:null,date:curYM()+'-'+String(c.due).padStart(2,'0'),paid:true,inv:1});save();render()}
+function sum(list,type){return list.filter(t=>t.type==type&&!t.inv).reduce((s,t)=>s+t.v,0)}
+function pie(data){const tot=data.reduce((s,d)=>s+d.v,0);if(!tot)return'<p style="color:var(--mut)">Sem dados no mês.</p>';let a=0,p='';
+ data.forEach(d=>{const s=a,e=a+d.v/tot*2*Math.PI;a=e;const L=e-s>Math.PI?1:0;
+ p+=`<path d="M60 60 L${60+55*Math.sin(s)} ${60-55*Math.cos(s)} A55 55 0 ${L} 1 ${60+55*Math.sin(e)} ${60-55*Math.cos(e)}Z" fill="${d.c}"/>`});
+ return `<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><svg width="120" height="120">${data.length==1?`<circle cx=60 cy=60 r=55 fill="${data[0].c}"/>`:p}<circle cx=60 cy=60 r=30 fill="#fff"/></svg><div>${data.map(d=>`<div><span class="dot" style="background:${d.c}"></span>${d.n}: <b>${brl(d.v)}</b> (${(d.v/tot*100).toFixed(0)}%)</div>`).join('')}</div></div>`}
+function byCat(list,type){const m={};list.filter(t=>t.type==type&&!t.inv).forEach(t=>m[t.cat]=(m[t.cat]||0)+t.v);return Object.entries(m).map(([k,v])=>({...cat(k),v})).sort((a,b)=>b.v-a.v)}
+const src=()=>D.accounts.map(a=>`<option value="a${a.id}">${a.name}</option>`).join('')+D.cards.map(c=>`<option value="c${c.id}">💳 ${c.name}</option>`).join('');
+const P={
+dash(){const L=monthTx(),i=sum(L,'in'),o=sum(L,'out'),tot=D.accounts.reduce((s,a)=>s+accBal(a),0);
+ const pend=L.filter(t=>!t.paid&&!t.card).sort((a,b)=>a.date<b.date?-1:1);
+ return `<div class="grid"><div class="card"><h3>Saldo em contas</h3><div class="big">${brl(tot)}</div></div>
+ <div class="card"><h3>Receitas do mês</h3><div class="big inc">${brl(i)}</div></div>
+ <div class="card"><h3>Despesas do mês</h3><div class="big exp">${brl(o)}</div></div>
+ <div class="card"><h3>Resultado previsto</h3><div class="big ${i-o>=0?'inc':'exp'}">${brl(i-o)}</div></div></div>
+ <div class="grid"><div class="card"><h3>Despesas por categoria</h3>${pie(byCat(L,'out'))}</div>
+ <div class="card"><h3>Contas</h3>${D.accounts.map(a=>`<div class="row"><span>${a.name}</span><b>${brl(accBal(a))}</b></div>`).join('')}
+ <h3 style="margin-top:14px">Pendentes no mês</h3>${pend.length?pend.map(t=>`<div class="row"><span>${t.date.slice(8)} · ${t.desc}</span><b class="${t.type=='in'?'inc':'exp'}">${brl(t.v)}</b></div>`).join(''):'<p style="color:var(--mut)">Nada pendente.</p>'}</div></div>`},
+tx(){const today=new Date().toISOString().slice(0,10),L=monthTx().sort((a,b)=>a.date<b.date?-1:1);let run=0;
+ return `<div class="card"><h3>Novo lançamento</h3><form class="f" onsubmit="event.preventDefault();addTx(this)">
+ <div><label>Tipo</label><select name="type" onchange="fc(this.form)"><option value="out">Despesa</option><option value="in">Receita</option></select></div>
+ <div><label>Descrição</label><input name="desc" required></div><div><label>Valor (R$)</label><input name="v" required inputmode="decimal"></div>
+ <div><label>Data</label><input type="date" name="date" value="${today}"></div><div><label>Categoria</label><select name="cat"></select></div>
+ <div><label>Conta / cartão</label><select name="src">${src()}</select></div>
+ <div><label>Repetir</label><select name="mode"><option value="fixa">Fixa mensal</option><option value="parc">Parcelada</option></select></div>
+ <div><label>Nº de meses/parcelas</label><input name="rep" type="number" min="1" value="1"></div>
+ <div><label><input type="checkbox" name="paid" checked style="width:auto"> Pago/recebido</label></div><div><button class="btn">Adicionar</button></div></form></div>
+ <div class="card"><table><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Origem</th><th class="r">Valor</th><th class="r">Saldo mês</th><th></th></tr>
+ ${L.map(t=>{if(!t.inv)run+=t.type=='in'?t.v:-t.v;const c=cat(t.cat),o=t.card?'💳 '+(D.cards.find(x=>x.id==t.card)||{}).name:(D.accounts.find(a=>a.id==t.acc)||{}).name;
+ return `<tr class="${t.paid?'':'pend'}"><td>${t.date.slice(8)}/${t.date.slice(5,7)}</td><td>${t.desc}${t.paid?'':'<span class=tag>pendente</span>'}</td><td><span class="dot" style="background:${c.c}"></span>${c.n}</td><td>${o||''}</td>
+ <td class="r ${t.type=='in'?'inc':'exp'}">${t.type=='in'?'+':'−'} ${brl(t.v)}</td><td class="r">${t.inv?'':brl(run)}</td>
+ <td class="r">${t.card?'':`<button class="x" title="Pago/pendente" onclick="tog(${t.id})">${t.paid?'✔':'○'}</button>`}<button class="x" onclick="del(${t.id})">✕</button></td></tr>`}).join('')||'<tr><td colspan=7 style="color:var(--mut)">Nenhum lançamento neste mês.</td></tr>'}</table></div>`},
+cards(){return D.cards.map(c=>{const L=monthTx().filter(t=>t.card==c.id),tot=L.reduce((s,t)=>s+t.v,0),open=D.tx.filter(t=>t.card==c.id&&!t.paid).reduce((s,t)=>s+t.v,0),pago=L.length&&L.every(t=>t.paid);
+ return `<div class="card"><div class="row"><h3>💳 ${c.name} · fecha dia ${c.close}, vence dia ${c.due}</h3>${tot&&!pago?`<button class="btn" onclick="payInvoice(${c.id})">Pagar fatura</button>`:pago?'<span class="tag">fatura paga</span>':''}</div>
+ <div class="grid"><div><h3>Fatura do mês</h3><div class="big exp">${brl(tot)}</div></div><div><h3>Limite disponível</h3><div class="big">${brl(c.limit-open)}</div><div class="bar"><i style="width:${Math.min(100,open/c.limit*100)}%;background:var(--exp)"></i></div></div></div>
+ <table>${L.map(t=>`<tr><td>${t.desc}</td><td>${cat(t.cat).n}</td><td class="r">${brl(t.v)}</td></tr>`).join('')}</table></div>`}).join('')||'<div class="card">Cadastre um cartão em Configurações.</div>'},
+budget(){const L=monthTx();return `<div class="card"><h3>Metas de gasto por categoria — ${curYM()}</h3>${D.cats.filter(c=>c.t=='out').map(c=>{const g=D.budgets[c.id]||0,s=L.filter(t=>t.cat==c.id&&t.type=='out').reduce((a,t)=>a+t.v,0),p=g?s/g*100:0;
+ return `<div style="margin:14px 0"><div class="row"><span><span class="dot" style="background:${c.c}"></span>${c.n}</span><span>${brl(s)} de <input style="width:110px;display:inline" value="${g||''}" placeholder="meta" onchange="D.budgets[${c.id}]=+this.value.replace(',','.');save();render()"></span></div>
+ <div class="bar"><i style="width:${Math.min(100,p)}%;background:${p>100?'var(--exp)':p>80?'#e0a100':'var(--inc)'}"></i></div></div>`}).join('')}</div>`},
+rep(){const months=[...Array(6)].map((_,i)=>{const d=new Date(cur);d.setMonth(d.getMonth()-5+i);return d.toISOString().slice(0,7)});
+ const data=months.map(m=>{const L=D.tx.filter(t=>ym(t.date)==m);return{m,i:sum(L,'in'),o:sum(L,'out')}}),mx=Math.max(1,...data.flatMap(d=>[d.i,d.o]));
+ return `<div class="card"><h3>Receitas × despesas (6 meses)</h3><svg viewBox="0 0 600 220" width="100%">${data.map((d,k)=>{const x=k*100+20;
+ return `<rect x="${x}" y="${190-d.i/mx*170}" width="28" height="${d.i/mx*170}" fill="var(--inc)"/><rect x="${x+32}" y="${190-d.o/mx*170}" width="28" height="${d.o/mx*170}" fill="var(--exp)"/><text x="${x+30}" y="210" font-size="12" text-anchor="middle" fill="#6b7a75">${d.m.slice(5)}/${d.m.slice(2,4)}</text>`}).join('')}</svg>
+ <table><tr><th>Mês</th><th class="r">Receitas</th><th class="r">Despesas</th><th class="r">Resultado</th></tr>${data.map(d=>`<tr><td>${d.m}</td><td class="r inc">${brl(d.i)}</td><td class="r exp">${brl(d.o)}</td><td class="r ${d.i-d.o>=0?'inc':'exp'}">${brl(d.i-d.o)}</td></tr>`).join('')}</table></div>
+ <div class="grid"><div class="card"><h3>Receitas por categoria</h3>${pie(byCat(monthTx(),'in'))}</div><div class="card"><h3>Despesas por categoria</h3>${pie(byCat(monthTx(),'out'))}</div></div>`},
+cfg(){return `<div class="grid"><div class="card"><h3>Contas</h3>${D.accounts.map(a=>`<div class="row"><span>${a.name} (inicial ${brl(a.init)})</span><button class="x" onclick="rm('accounts',${a.id})">✕</button></div>`).join('')}
+ <form class="f" onsubmit="event.preventDefault();D.accounts.push({id:++D.seq,name:this.n.value,init:+this.i.value||0});save();render()"><input name="n" placeholder="Nome" required><input name="i" placeholder="Saldo inicial"><button class="btn">Adicionar</button></form></div>
+ <div class="card"><h3>Cartões</h3>${D.cards.map(c=>`<div class="row"><span>${c.name} · limite ${brl(c.limit)}</span><button class="x" onclick="rm('cards',${c.id})">✕</button></div>`).join('')}
+ <form class="f" onsubmit="event.preventDefault();D.cards.push({id:++D.seq,name:this.n.value,limit:+this.l.value||0,close:+this.c.value||1,due:+this.d.value||10});save();render()"><input name="n" placeholder="Nome" required><input name="l" placeholder="Limite"><input name="c" placeholder="Dia fecha"><input name="d" placeholder="Dia vence"><button class="btn">Adicionar</button></form></div>
+ <div class="card"><h3>Categorias</h3>${D.cats.map(c=>`<div class="row"><span><span class="dot" style="background:${c.c}"></span>${c.n} <span class="tag">${c.t=='in'?'receita':'despesa'}</span></span><button class="x" onclick="rm('cats',${c.id})">✕</button></div>`).join('')}
+ <form class="f" onsubmit="event.preventDefault();D.cats.push({id:++D.seq,n:this.n.value,t:this.t.value,c:this.c.value});save();render()"><input name="n" placeholder="Nome" required><select name="t"><option value="out">Despesa</option><option value="in">Receita</option></select><input type="color" name="c" value="#888888"><button class="btn">Adicionar</button></form></div>
+ <div class="card"><h3>Dados</h3><p><button class="btn gh" onclick="exp()">Exportar CSV</button> <button class="btn gh" onclick="bk()">Backup JSON</button></p>
+ <p><label>Restaurar backup</label><input type="file" accept=".json" onchange="rs(this)"></p><button class="btn red" onclick="if(confirm('Apagar tudo?')){localStorage.removeItem(K);location.reload()}">Apagar todos os dados</button></div></div>`}};
+const rm=(k,id)=>{if(confirm('Remover?')){D[k]=D[k].filter(x=>x.id!=id);save();render()}};
+function dl(name,txt,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;a.click()}
+const exp=()=>dl('lancamentos.csv','data;descricao;tipo;categoria;valor;pago\n'+D.tx.map(t=>[t.date,t.desc,t.type,cat(t.cat).n,String(t.v).replace('.',','),t.paid?'sim':'nao'].join(';')).join('\n'),'text/csv');
+const bk=()=>dl('caixaclara-backup.json',JSON.stringify(D),'application/json');
+function rs(i){const r=new FileReader();r.onload=()=>{D=JSON.parse(r.result);save();render()};r.readAsText(i.files[0])}
+function fc(f){f.cat.innerHTML=D.cats.filter(c=>c.t==f.type.value).map(c=>`<option value="${c.id}">${c.n}</option>`).join('')}
+function render(){document.getElementById('nav').innerHTML=Object.entries(V).map(([k,n])=>`<button class="${k==view?'on':''}" onclick="view='${k}';render()">${n}</button>`).join('');
+ document.getElementById('mlab').textContent=cur.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+ document.getElementById('app').innerHTML=P[view]();const f=document.querySelector('form.f select[name=type]');if(f)fc(f.form)}
+render();
+</script>
+</body>
+</html>
